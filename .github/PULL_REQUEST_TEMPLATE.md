@@ -1,12 +1,12 @@
 <!--
-感谢你向 Dela 提交 PR。填写前请阅读 CONTRIBUTING.md 的「PR 要求」。
+感谢你向 Dela 中大版提交 PR。填写前请阅读 CONTRIBUTING.md 的「PR 要求」。
 标题遵循 Conventional Commits，例如：fix(chat): 随聊 @ 候选不再列出其他项目的文件
 本文件里的提示写在 HTML 注释中，预览时不会显示，填写后可以删掉。
 -->
 
 ## PR 范围
 
-- [ ] 目标分支为 `dev`；或本 PR 由仓库管理员发起，用于将 `dev` 合入 `main`
+- [ ] 目标分支为本仓库的 `main`
 
 - [ ] `feat` 新增功能
 - [ ] `fix` 修复缺陷
