@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Download, Flag } from 'lucide-react';
+import { Flag } from 'lucide-react';
 import type { QaAnswer, QaDetail, QaNote, QaTarget, QaWrite } from '../qa-contract';
 import { Alert } from '../../../ui/alert';
 import { Button } from '../../../ui/button';
@@ -27,12 +27,14 @@ import { errorMessage } from '../../../core/protocol/contract';
 import { showToast } from '../../../ui/toast';
 import { communityClient } from './client';
 import { AuthorLine } from './Achievement';
+import { QaImagePicker, qaImagePayload } from './QaImagePicker';
+import { QaImages } from './QaImages';
 
 export const qaDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
 type Compose =
   | { kind: 'answer' }
   | { kind: 'edit'; answer: QaAnswer }
-  | { kind: 'note'; answerId?: string }
+  | { kind: 'note'; answerId?: string; reply?: QaNote }
   | { kind: 'report'; type: QaTarget; id: string };
 const composeLabels = {
   answer: '写回答',
@@ -63,11 +65,18 @@ function ComposeDialog({
   const [body, setBody] = useState(selection.kind === 'edit' ? selection.answer.body : '');
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [reason, setReason] = useState<ReportReason>('spam');
+  const [files, setFiles] = useState<File[]>([]);
   const mutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       switch (selection.kind) {
         case 'answer':
-          return communityClient.qaWrite({ action: 'answer', id: questionId, requestId, body });
+          return communityClient.qaWrite({
+            action: 'answer',
+            id: questionId,
+            requestId,
+            body,
+            attachments: await qaImagePayload(files),
+          });
         case 'edit':
           return communityClient.qaWrite({ action: 'editAnswer', id: selection.answer.id, body });
         case 'note':
@@ -75,6 +84,7 @@ function ComposeDialog({
             action: 'note',
             id: questionId,
             answerId: selection.answerId,
+            replyToId: selection.reply?.id,
             requestId,
             body,
           });
@@ -94,6 +104,7 @@ function ComposeDialog({
     },
   });
   const report = selection.kind === 'report';
+  const reply = selection.kind === 'note' ? selection.reply : undefined;
   return (
     <Dialog
       open
@@ -103,11 +114,15 @@ function ComposeDialog({
     >
       <DialogContent size="lg" scroll aria-busy={mutation.isPending}>
         <DialogHeader>
-          <DialogTitle>{composeLabels[selection.kind]}</DialogTitle>
+          <DialogTitle>{reply ? '回复追问或补充' : composeLabels[selection.kind]}</DialogTitle>
           <DialogClose disabled={mutation.isPending} />
         </DialogHeader>
         <DialogDescription>
-          {report ? '举报说明仅供社区管理员审核。' : '内容将公开显示在这个问题下方。'}
+          {report
+            ? '举报说明仅供社区管理员审核。'
+            : selection.kind === 'answer'
+              ? '回答和附图将公开展示，请确保你有权分享。'
+              : '内容将公开显示在这个问题下方。'}
         </DialogDescription>
         <form
           noValidate
@@ -138,6 +153,12 @@ function ComposeDialog({
               </ReasonSelect>
             </div>
           )}
+          {reply && (
+            <blockquote className="grid gap-1 rounded-control border-l-2 border-line bg-inset p-3 text-sm wrap-anywhere">
+              <span className="font-medium">回复 {reply.author.nickname}</span>
+              <p className="line-clamp-3 whitespace-pre-wrap text-ink-3">{reply.body}</p>
+            </blockquote>
+          )}
           <label className="grid gap-1 text-sm">
             {report ? '说明（选填）' : '内容'}
             <Textarea
@@ -152,13 +173,30 @@ function ComposeDialog({
               }}
             />
           </label>
+          {selection.kind === 'answer' && (
+            <QaImagePicker
+              label="回答附图（选填）"
+              files={files}
+              disabled={mutation.isPending}
+              onChange={(chosen) => {
+                setFiles(chosen);
+                setRequestId(crypto.randomUUID());
+              }}
+            />
+          )}
           {mutation.error && <Alert role="alert">{errorMessage(mutation.error)}</Alert>}
           <DialogFooter>
             <Button variant="ghost" disabled={mutation.isPending} onClick={close}>
               取消
             </Button>
             <Button type="submit" disabled={mutation.isPending || (!report && !body.trim())}>
-              {report ? '提交举报' : selection.kind === 'edit' ? '保存回答' : '发表'}
+              {report
+                ? '提交举报'
+                : selection.kind === 'edit'
+                  ? '保存回答'
+                  : reply
+                    ? '发送回复'
+                    : '发表'}
             </Button>
           </DialogFooter>
         </form>
@@ -170,15 +208,18 @@ function ComposeDialog({
 function Notes({
   notes,
   viewer,
+  reply,
   remove,
   report,
 }: {
   notes: QaNote[];
   viewer?: string;
+  reply(note: QaNote): void;
   remove(note: QaNote): void;
   report(note: QaNote): void;
 }) {
   if (!notes.length) return null;
+  const authors = new Map(notes.map(({ id, author }) => [id, author.nickname]));
   return (
     <ul className="space-y-2 border-l border-line pl-3">
       {notes.map((note) => (
@@ -186,6 +227,14 @@ function Notes({
           <div className="flex flex-wrap items-center gap-x-2 text-xs text-ink-3">
             <AuthorLine author={note.author} />
             <time dateTime={note.createdAt}>{qaDate.format(new Date(note.createdAt))}</time>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={'回复 ' + note.author.nickname + ' 的补充'}
+              onClick={() => reply(note)}
+            >
+              回复
+            </Button>
             {viewer === note.author.id ? (
               <Button size="sm" variant="ghost" onClick={() => remove(note)}>
                 删除补充
@@ -196,7 +245,14 @@ function Notes({
               </Button>
             )}
           </div>
-          <p className="text-sm whitespace-pre-wrap wrap-anywhere">{note.body}</p>
+          <p className="text-sm whitespace-pre-wrap wrap-anywhere">
+            {note.replyToId && (
+              <span className="mr-2 font-medium text-ink-3">
+                回复 {authors.get(note.replyToId) ?? '同学'}
+              </span>
+            )}
+            {note.body}
+          </p>
         </li>
       ))}
     </ul>
@@ -205,6 +261,7 @@ function Notes({
 
 export function QaDetailView({
   data,
+  origin,
   answers,
   viewer,
   canWrite,
@@ -216,6 +273,7 @@ export function QaDetailView({
   loadingMore,
 }: {
   data: QaDetail;
+  origin: string;
   answers: QaAnswer[];
   viewer?: string;
   canWrite: boolean;
@@ -265,14 +323,16 @@ export function QaDetailView({
       setConfirm(next);
     } else mutation.mutate(next);
   };
-  const notes = (list: QaNote[]) => (
+  const notes = (list: QaNote[], answerId?: string) => (
     <Notes
       notes={list}
       viewer={viewer}
+      reply={(note) => begin({ kind: 'note', answerId, reply: note })}
       remove={(note) => remove('note', note.id)}
       report={(note) => complain('note', note.id)}
     />
   );
+  const images = { origin, saving: download.isPending, save: download.mutate };
   const error = mutation.error ?? download.error;
   return (
     <div className="grid gap-4">
@@ -291,24 +351,7 @@ export function QaDetailView({
             </span>
           ))}
         </div>
-        {!!data.attachments.length && (
-          <ul className="grid gap-1">
-            {data.attachments.map((file) => (
-              <li key={file.id}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="max-w-full"
-                  disabled={download.isPending}
-                  onClick={() => download.mutate(file)}
-                >
-                  <Download />
-                  <span className="truncate">{file.name}</span>
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <QaImages files={data.attachments} {...images} />
         {notes(data.notes)}
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => begin({ kind: 'answer' })}>写回答</Button>
@@ -359,6 +402,7 @@ export function QaDetailView({
               )}
             </div>
             <p className="text-sm whitespace-pre-wrap wrap-anywhere">{answer.body}</p>
+            <QaImages files={answer.attachments} {...images} />
             <div className="flex flex-wrap gap-1.5">
               {(['helpful', 'like'] as const).map((kind) => (
                 <Button
@@ -413,7 +457,7 @@ export function QaDetailView({
                 </Button>
               )}
             </div>
-            {notes(answer.notes)}
+            {notes(answer.notes, answer.id)}
           </Card>
         );
       })}

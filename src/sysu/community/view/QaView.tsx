@@ -341,10 +341,11 @@ export function QaView({
           )}
         </>
       )}
-      {target.questionId && question && (
+      {origin && target.questionId && question && (
         <QaDetailView
           key={question.id}
           data={question}
+          origin={origin}
           answers={answers}
           viewer={viewer}
           canWrite={canWrite}

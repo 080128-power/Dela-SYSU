@@ -5,7 +5,8 @@ import { tool } from '../../core/capabilities/domain-tools';
 import { registerSecretLabel } from '../../core/ports';
 import { implement } from '../../core/protocol/contract';
 import { communityContract, communityQuerySchema } from './contract';
-import { community, communitySecret } from './main/client';
+import { registerNoticeSource } from '../../modules/notifications';
+import { community, communitySecret, qaNoticeSource } from './main/client';
 import skill from './main/skill/SKILL.md?raw';
 
 export {
@@ -20,6 +21,7 @@ export const sysuCommunityModule = defineModule({
   ipc: implement(communityContract, community),
   register() {
     registerSecretLabel(communitySecret, '逸友区会话');
+    registerNoticeSource(qaNoticeSource);
     registerCommandDomain({
       name: 'sysu-community',
       description: '只读检索逸友区公开帖子和附件名称',

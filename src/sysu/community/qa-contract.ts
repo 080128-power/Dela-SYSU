@@ -10,7 +10,13 @@ const course = z.object({ id: slug, name, subjectId: slug });
 const person = communityAuthorSchema;
 const vote = z.enum(['helpful', 'like']);
 const target = z.enum(['question', 'answer', 'note']);
-const note = z.object({ id: uuid, author: person, body: text(1500), createdAt: z.iso.datetime() });
+const note = z.object({
+  id: uuid,
+  author: person,
+  body: text(1500),
+  createdAt: z.iso.datetime(),
+  replyToId: uuid.nullable().optional(),
+});
 const card = z.object({
   id: uuid,
   title: text(160),
@@ -23,18 +29,6 @@ const card = z.object({
   acceptedAnswerId: uuid.nullable(),
   answers: z.number().int().nonnegative(),
   featured: z.boolean(),
-});
-const answer = z.object({
-  id: uuid,
-  author: person,
-  body: text(8000),
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime(),
-  featured: z.boolean(),
-  helpful: z.number().int().nonnegative(),
-  likes: z.number().int().nonnegative(),
-  voted: z.array(vote).max(2),
-  notes: z.array(note).max(20),
 });
 const questionFields = {
   title: text(160),
@@ -54,6 +48,24 @@ const picture = z.object({
     .instanceof(Uint8Array)
     .refine((bytes) => bytes.length > 0 && bytes.length <= qaImageLimit),
 });
+const imageAttachment = z.object({
+  id: uuid,
+  name: z.string().max(150).refine(isQaImageName),
+  size: z.number().int().min(1).max(qaImageLimit),
+});
+const answer = z.object({
+  id: uuid,
+  author: person,
+  body: text(8000),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  featured: z.boolean(),
+  helpful: z.number().int().nonnegative(),
+  likes: z.number().int().nonnegative(),
+  voted: z.array(vote).max(2),
+  notes: z.array(note).max(20),
+  attachments: z.array(imageAttachment).max(qaImageCount).default([]),
+});
 const command = z.discriminatedUnion('action', [
   z
     .object({
@@ -65,13 +77,22 @@ const command = z.discriminatedUnion('action', [
     })
     .strict(),
   z.object({ action: z.literal('editQuestion'), id: uuid, ...questionFields }).strict(),
-  z.object({ action: z.literal('answer'), id: uuid, requestId: uuid, body: text(8000) }).strict(),
+  z
+    .object({
+      action: z.literal('answer'),
+      id: uuid,
+      requestId: uuid,
+      body: text(8000),
+      attachments: z.array(picture).max(qaImageCount).optional(),
+    })
+    .strict(),
   z.object({ action: z.literal('editAnswer'), id: uuid, body: text(8000) }).strict(),
   z
     .object({
       action: z.literal('note'),
       id: uuid,
       answerId: uuid.optional(),
+      replyToId: uuid.optional(),
       requestId: uuid,
       body: text(1500),
     })
@@ -123,15 +144,7 @@ const categories = z.object({
 });
 const detail = card.extend({
   body: text(12_000),
-  attachments: z
-    .array(
-      z.object({
-        id: uuid,
-        name: z.string().max(150).refine(isQaImageName),
-        size: z.number().int().min(1).max(qaImageLimit),
-      }),
-    )
-    .max(qaImageCount),
+  attachments: z.array(imageAttachment).max(qaImageCount),
   notes: z.array(note).max(20),
   items: z.array(answer).max(12),
   nextOffset: offset.nullable(),
@@ -155,6 +168,7 @@ export type QaCategories = z.infer<typeof categories>;
 export type QaDetail = z.infer<typeof detail>;
 export type QaAnswer = z.infer<typeof answer>;
 export type QaNote = z.infer<typeof note>;
+export type QaImageAttachment = z.infer<typeof imageAttachment>;
 export type QaFilters = z.infer<typeof list>;
 export type QaWrite = z.infer<typeof command>;
 export type QaTarget = z.infer<typeof target>;

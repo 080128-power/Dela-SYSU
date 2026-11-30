@@ -22,14 +22,9 @@ import {
 } from '../../../ui/select';
 import { Textarea } from '../../../ui/textarea';
 import { errorMessage } from '../../../core/protocol/contract';
-import {
-  qaImageCount,
-  qaImageLimit,
-  isQaImageName,
-  type QaCategories,
-  type QaDetail,
-} from '../qa-contract';
+import type { QaCategories, QaDetail } from '../qa-contract';
 import { communityClient } from './client';
+import { QaImagePicker, qaImagePayload } from './QaImagePicker';
 
 export function QaQuestionDialog({
   editing,
@@ -51,7 +46,6 @@ export function QaQuestionDialog({
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [files, setFiles] = useState<File[]>([]);
   const [confirmed, setConfirmed] = useState(false);
-  const [problem, setProblem] = useState('');
   const mutation = useMutation({
     mutationFn: async () => {
       const tags = fields.tags
@@ -67,12 +61,7 @@ export function QaQuestionDialog({
         await communityClient.qaWrite({ action: 'editQuestion', id: editing.id, ...form });
         return editing.id;
       }
-      const attachments = await Promise.all(
-        files.map(async (file) => ({
-          name: file.name,
-          bytes: new Uint8Array(await file.arrayBuffer()),
-        })),
-      );
+      const attachments = await qaImagePayload(files);
       const result = await communityClient.qaWrite({
         action: 'publish',
         requestId,
@@ -113,9 +102,7 @@ export function QaQuestionDialog({
             if (!busy && (editing || confirmed)) mutation.mutate();
           }}
         >
-          {(problem || mutation.error) && (
-            <Alert role="alert">{problem || errorMessage(mutation.error)}</Alert>
-          )}
+          {mutation.error && <Alert role="alert">{errorMessage(mutation.error)}</Alert>}
           <label className="grid gap-1 text-sm">
             标题
             <Input
@@ -171,58 +158,16 @@ export function QaQuestionDialog({
           </label>
           {!editing && (
             <div className="space-y-2">
-              <label className="grid gap-1 text-sm">
-                问题附图（选填）
-                <Input
-                  type="file"
-                  multiple
-                  accept="image/png,image/jpeg,image/webp"
-                  disabled={busy}
-                  onChange={(event) => {
-                    const chosen = Array.from(event.currentTarget.files ?? []);
-                    event.currentTarget.value = '';
-                    if (!chosen.length) return;
-                    if (
-                      chosen.length > qaImageCount ||
-                      chosen.some(
-                        (file) =>
-                          !isQaImageName(file.name) ||
-                          file.name.length > 150 ||
-                          !file.size ||
-                          file.size > qaImageLimit,
-                      )
-                    ) {
-                      setProblem('请选择最多 3 张 PNG、JPG 或 WebP 图片，每张最多 5 MB。');
-                      return;
-                    }
-                    setProblem('');
-                    setFiles(chosen);
-                    setRequestId(crypto.randomUUID());
-                    setConfirmed(false);
-                  }}
-                />
-              </label>
-              <p className="text-xs text-ink-3">最多 3 张，每张 5 MB。</p>
-              {!!files.length && (
-                <ul className="space-y-1">
-                  {files.map((file, index) => (
-                    <li key={index} className="flex items-center justify-between gap-2 text-sm">
-                      <span className="wrap-anywhere">{file.name}</span>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={() => {
-                          setFiles(files.filter((_, i) => i !== index));
-                          setRequestId(crypto.randomUUID());
-                        }}
-                      >
-                        移除
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <QaImagePicker
+                label="问题附图（选填）"
+                files={files}
+                disabled={busy}
+                onChange={(chosen) => {
+                  setFiles(chosen);
+                  setRequestId(crypto.randomUUID());
+                  setConfirmed(false);
+                }}
+              />
               <label className="flex items-center gap-2 text-sm">
                 <Checkbox
                   checked={confirmed}

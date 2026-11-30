@@ -6,6 +6,13 @@ import { hostPorts } from '../../../core/ports';
 import type { Handlers } from '../../../core/protocol/contract';
 import { qaProcedures, type QaWrite } from '../qa-contract';
 import { getMailState } from '../../../modules/mail';
+import {
+  existingNotifications,
+  saveNotificationRefresh,
+  systemNotifyItem,
+  upsertNotification,
+  type NoticeSource,
+} from '../../../modules/notifications';
 import { careStateSchema, type CareAction } from '../../../modules/companion/care-contract';
 import {
   challengeSchema,
@@ -67,6 +74,15 @@ function requireStudentEmail(): string {
   const email = localStudentEmail();
   if (!email) throw new Error('请在 Dela 的「邮箱」连接你自己的中大学生邮箱，再验证逸友区身份');
   return email;
+}
+
+function qaNoticeAccount() {
+  const credential = session();
+  const email = localStudentEmail();
+  if (!credential || !email || credential.origin !== server()) return null;
+  return createHash('sha256')
+    .update(credential.origin + '\n' + email)
+    .digest('hex');
 }
 
 function requireSession() {
@@ -144,6 +160,61 @@ async function request(
   }
   return content;
 }
+
+const notices = z.object({
+  email: communityEmailSchema,
+  items: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        questionId: z.uuid(),
+        title: z.string().max(160),
+        kind: z.enum(['answer', 'reply']),
+        createdAt: z.iso.datetime(),
+      }),
+    )
+    .max(100),
+});
+
+export const qaNoticeSource: NoticeSource = {
+  id: 'sysu-qa',
+  account: qaNoticeAccount,
+  link: ({ questionId }) => {
+    const parsed = z.uuid().safeParse(questionId);
+    return parsed.success ? { target: { page: 'qa', questionId: parsed.data } } : null;
+  },
+  async refresh(account) {
+    const credential = session();
+    if (!credential || qaNoticeAccount() !== account) return;
+    let data: z.infer<typeof notices>;
+    try {
+      data = notices.parse(
+        await request('/v1/qa/notifications', {
+          origin: credential.origin,
+          credential,
+        }),
+      );
+    } catch (error) {
+      if (error instanceof Error && error.message === '答疑接口不存在') return;
+      throw error;
+    }
+    if (
+      qaNoticeAccount() !== account ||
+      session()?.token !== credential.token ||
+      data.email !== localStudentEmail()
+    )
+      return;
+    const existing = existingNotifications('sysu-qa', account);
+    for (const item of data.items) {
+      const id = `sysu-qa:${account}:${item.id}`;
+      const title = item.kind === 'answer' ? '你的问题有新回答' : '你收到了答疑回复';
+      const href = { questionId: item.questionId };
+      upsertNotification('sysu-qa', account, id, title, item.title, item.createdAt, href, 'reply');
+      if (!existing.has(id)) systemNotifyItem({ id, source: 'sysu-qa', title, href });
+    }
+    saveNotificationRefresh('sysu-qa', account, null);
+  },
+};
 
 async function state(): Promise<CommunityState> {
   const serverUrl = server();
@@ -283,6 +354,12 @@ function qaWriteRequest(command: QaWrite): { path: string; method: string; body?
         body: {
           requestId: command.requestId,
           body: command.body,
+          attachments: command.attachments?.length
+            ? command.attachments.map(({ name, bytes }) => ({
+                name,
+                data: Buffer.from(bytes).toString('base64'),
+              }))
+            : undefined,
         },
       };
     case 'editAnswer':
@@ -294,6 +371,7 @@ function qaWriteRequest(command: QaWrite): { path: string; method: string; body?
         body: {
           requestId: command.requestId,
           answerId: command.answerId,
+          replyToId: command.replyToId,
           body: command.body,
         },
       };
