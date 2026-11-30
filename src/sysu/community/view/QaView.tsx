@@ -28,6 +28,7 @@ import type { CommunityState } from '../contract';
 import type { QaFilters } from '../qa-contract';
 import { communityClient } from './client';
 import { ConnectionDialog } from './ConnectionDialog';
+import { AuthorLine } from './Achievement';
 import { QaDetailView, qaDate } from './QaDetailView';
 import { QaQuestionDialog } from './QaQuestionDialog';
 
@@ -93,7 +94,7 @@ export function QaView({
     retry: false,
   });
   const refresh = () => {
-    void client.invalidateQueries({ queryKey: qaKey });
+    void client.invalidateQueries({ queryKey: ['sysu-community'] });
   };
   const stateChanged = (next: CommunityState) => {
     client.setQueryData(identityKey, next);
@@ -310,7 +311,7 @@ export function QaView({
               </h2>
               <p className="text-sm text-ink-2 wrap-anywhere">{item.excerpt}</p>
               <div className="flex flex-wrap items-center gap-2 text-xs text-ink-3">
-                <span>{item.author.nickname}</span>
+                <AuthorLine author={item.author} />
                 <span>{item.answers} 个回答</span>
                 <time dateTime={item.createdAt}>{qaDate.format(new Date(item.createdAt))}</time>
                 {item.tags.map((value) => (

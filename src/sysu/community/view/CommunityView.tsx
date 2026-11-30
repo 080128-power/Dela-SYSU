@@ -14,6 +14,7 @@ import { showToast } from '../../../ui/toast';
 import type { CommunityPost, CommunityQuery, CommunityState } from '../contract';
 import { communityAgent, communityClient } from './client';
 import { ConnectionDialog } from './ConnectionDialog';
+import { AuthorLine } from './Achievement';
 import { PublishDialog } from './PublishDialog';
 
 const identityKey = ['sysu-community', 'state'];
@@ -91,7 +92,7 @@ export function CommunityView({
     onSuccess: () => {
       setDeletePost(null);
       if (target.postId) navigate({ page: 'community' });
-      return client.invalidateQueries({ queryKey: postsKey });
+      return client.invalidateQueries({ queryKey: ['sysu-community'] });
     },
   });
   const download = useMutation({
@@ -239,7 +240,7 @@ export function CommunityView({
               {post.kind === 'material' ? '课程资料' : '交流帖子'}
             </span>
             {post.course && <span>{post.course}</span>}
-            <span>{post.author.nickname}</span>
+            <AuthorLine author={post.author} />
             <time dateTime={post.createdAt}>{dateFormat.format(new Date(post.createdAt))}</time>
           </div>
           <h2 className="text-base font-semibold wrap-anywhere">
@@ -322,7 +323,7 @@ export function CommunityView({
           close={() => setModal(null)}
           published={(post) => {
             setModal(null);
-            void client.invalidateQueries({ queryKey: postsKey });
+            void client.invalidateQueries({ queryKey: ['sysu-community'] });
             navigate({ page: 'community', postId: post.id });
           }}
         />

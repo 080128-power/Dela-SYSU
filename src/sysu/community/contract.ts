@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { communityAuthorSchema, ownAchievementSchema } from './author-contract';
 import { defineContract } from '../../core/protocol/contract';
 import { qaProcedures } from './qa-contract';
 
@@ -35,7 +36,7 @@ export const communityPostSchema = z.object({
   kind: communityKindSchema,
   course: z.string().max(120),
   tags: z.array(z.string().max(30)).max(5),
-  author: z.object({ id: z.uuid(), nickname: z.string().max(40) }),
+  author: communityAuthorSchema,
   createdAt: z.string().datetime(),
   attachments: z.array(communityAttachmentSchema).max(5),
 });
@@ -50,6 +51,7 @@ export const communityIdentitySchema = z.object({
   nickname: z.string().min(1).max(40),
   verifiedAt: z.string().datetime(),
   expiresAt: z.string().datetime(),
+  achievement: ownAchievementSchema.optional(),
 });
 export const communityDraftSchema = z
   .object({

@@ -334,15 +334,17 @@ export function ProjectSessionNav({
           </div>
         )}
         {expanded && (
-          <div className="grid grid-cols-1 gap-px pb-1">
+          <div className="grid min-w-0 grid-cols-1 gap-px pb-1">
             {sessions.length === 0 && onNewChat && (
               <button
-                className="flex h-7 items-center gap-2 rounded-control pl-8 pr-2 text-left text-sm text-ink-3 transition-colors duration-base hover:bg-hover hover:text-ink-2"
+                className="flex min-h-7 min-w-0 items-center gap-2 rounded-control py-1 pl-8 pr-2 text-left text-sm text-ink-3 transition-colors duration-base hover:bg-hover hover:text-ink-2"
                 onClick={() => onNewChat(key)}
                 type="button"
               >
                 <SquarePen className="size-3.5 shrink-0" />
-                新建第一个对话
+                <span className={hidden} title="新建第一个对话">
+                  新建第一个对话
+                </span>
               </button>
             )}
             {visible.map((session) => (
@@ -373,7 +375,7 @@ export function ProjectSessionNav({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
       <nav aria-label="功能入口" className="grid shrink-0 gap-px">
         <button
           aria-current={generalChatActive ? 'page' : undefined}
@@ -457,7 +459,7 @@ export function ProjectSessionNav({
           <Plus strokeWidth={1.8} />
         </Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+      <div>
         <section aria-labelledby="project-session-nav-title" className="grid content-start gap-px">
           {['', ...sectionNames].map((section) => (
             <div key={section} className="min-w-0">

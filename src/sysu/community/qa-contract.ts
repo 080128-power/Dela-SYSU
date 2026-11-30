@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { communityAuthorSchema } from './author-contract';
 
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,59}$/);
 const name = z.string().max(80);
@@ -6,7 +7,7 @@ const uuid = z.uuid();
 const offset = z.number().int().min(0).max(100_000);
 const text = (max: number) => z.string().trim().min(1).max(max);
 const course = z.object({ id: slug, name, subjectId: slug });
-const person = z.object({ id: uuid, nickname: z.string().max(40) });
+const person = communityAuthorSchema;
 const vote = z.enum(['helpful', 'like']);
 const target = z.enum(['question', 'answer', 'note']);
 const note = z.object({ id: uuid, author: person, body: text(1500), createdAt: z.iso.datetime() });

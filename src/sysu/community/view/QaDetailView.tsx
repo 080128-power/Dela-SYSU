@@ -26,6 +26,7 @@ import { Textarea } from '../../../ui/textarea';
 import { errorMessage } from '../../../core/protocol/contract';
 import { showToast } from '../../../ui/toast';
 import { communityClient } from './client';
+import { AuthorLine } from './Achievement';
 
 export const qaDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
 type Compose =
@@ -183,7 +184,7 @@ function Notes({
       {notes.map((note) => (
         <li key={note.id} className="grid gap-1">
           <div className="flex flex-wrap items-center gap-x-2 text-xs text-ink-3">
-            <span>{note.author.nickname}</span>
+            <AuthorLine author={note.author} />
             <time dateTime={note.createdAt}>{qaDate.format(new Date(note.createdAt))}</time>
             {viewer === note.author.id ? (
               <Button size="sm" variant="ghost" onClick={() => remove(note)}>
@@ -282,7 +283,7 @@ export function QaDetailView({
         <h2 className="text-lg font-semibold wrap-anywhere">{data.title}</h2>
         <p className="text-sm whitespace-pre-wrap wrap-anywhere">{data.body}</p>
         <div className="flex flex-wrap items-center gap-2 text-xs text-ink-3">
-          <span>{data.author.nickname}</span>
+          <AuthorLine author={data.author} />
           <time dateTime={data.createdAt}>{qaDate.format(new Date(data.createdAt))}</time>
           {data.tags.map((tag) => (
             <span key={tag} className="wrap-anywhere">
@@ -342,7 +343,7 @@ export function QaDetailView({
         return (
           <Card key={answer.id} variant="surface" className="grid gap-3">
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-medium">{answer.author.nickname}</span>
+              <AuthorLine author={answer.author} />
               <time className="text-xs text-ink-3" dateTime={answer.createdAt}>
                 {qaDate.format(new Date(answer.createdAt))}
               </time>

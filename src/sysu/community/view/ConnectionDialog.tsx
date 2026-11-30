@@ -15,6 +15,7 @@ import {
 } from '../../../ui/dialog';
 import { Input } from '../../../ui/input';
 import { communityDefaultServer, type CommunityState } from '../contract';
+import { AchievementProgress } from './Achievement';
 import { communityClient } from './client';
 
 export function ConnectionDialog({
@@ -69,8 +70,11 @@ export function ConnectionDialog({
               <div className="space-y-3">
                 <p className="text-sm">已验证 · {state.identity.nickname}</p>
                 <p className="text-xs text-ink-3 wrap-anywhere">
-                  {state.identity.email} · 发帖时只公开昵称
+                  {state.identity.email} · 昵称、等级和奖章随公开内容展示
                 </p>
+                {state.identity.achievement && (
+                  <AchievementProgress achievement={state.identity.achievement} />
+                )}
                 {state.localMailAddress !== state.identity.email && (
                   <Alert>本机连接的邮箱与该身份不同。请连接对应邮箱，或退出后验证新邮箱。</Alert>
                 )}
